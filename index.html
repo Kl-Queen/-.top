@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>叶致富音MAD馆</title>
+    <meta name="description" content="一个用于播放 Music 文件夹里叶致富音MAD歌曲的互动音乐页面。">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <section class="stage" aria-labelledby="site-title">
+        <div class="title-row">
+          <div>
+            <p class="kicker">Yezhifu Audio MAD Archive</p>
+            <h1 id="site-title">叶致富音MAD馆</h1>
+          </div>
+          <button class="icon-button" id="shuffle-title" type="button" aria-label="随机切换标题" title="随机切换标题">↻</button>
+        </div>
+
+        <div class="player-grid">
+          <aside class="library" aria-label="音乐列表">
+            <div class="library-head">
+              <div>
+                <span class="label">Music</span>
+                <h2>曲目队列</h2>
+              </div>
+              <span id="track-count">0</span>
+            </div>
+
+            <div class="folder-loader">
+              <label class="file-pick">
+                <input id="folder-input" type="file" webkitdirectory directory multiple accept="audio/*">
+                选择 Music 文件夹
+              </label>
+              <button id="reload-list" type="button">读取歌单</button>
+            </div>
+
+            <ol id="playlist" class="playlist"></ol>
+            <p id="empty-state" class="empty-state">把歌曲放进 Music 文件夹，再点击“读取歌单”；或直接选择 Music 文件夹。</p>
+          </aside>
+
+          <section class="deck" aria-label="音乐播放器">
+            <div class="visualizer" id="visualizer" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </div>
+
+            <div class="record-wrap">
+              <button id="play-toggle" class="record" type="button" aria-label="播放或暂停">
+                <span class="record-ring"></span>
+                <span class="record-label">
+                  <strong id="record-mark">PLAY</strong>
+                  <small>YZF MAD</small>
+                </span>
+              </button>
+            </div>
+
+            <div class="now">
+              <span class="label">Now Playing</span>
+              <h2 id="track-title">等待载入歌曲</h2>
+              <p id="track-subtitle">支持 mp3、wav、ogg、m4a、flac、aac。</p>
+            </div>
+
+            <audio id="audio" preload="metadata"></audio>
+
+            <div class="timeline">
+              <span id="current-time">0:00</span>
+              <input id="seek" type="range" min="0" max="1000" value="0" aria-label="播放进度">
+              <span id="duration">0:00</span>
+            </div>
+
+            <div class="controls" aria-label="播放控制">
+              <button id="prev" class="control-button" type="button" aria-label="上一首" title="上一首">⏮</button>
+              <button id="main-play" class="control-button primary" type="button" aria-label="播放" title="播放">▶</button>
+              <button id="next" class="control-button" type="button" aria-label="下一首" title="下一首">⏭</button>
+              <button id="shuffle" class="control-button" type="button" aria-label="随机播放" title="随机播放">⇄</button>
+            </div>
+
+            <div class="mix-board">
+              <label>
+                音量
+                <input id="volume" type="range" min="0" max="1" value="0.85" step="0.01">
+              </label>
+              <label class="switch">
+                <input id="autoplay-next" type="checkbox" checked>
+                <span>自动下一首</span>
+              </label>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
