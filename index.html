@@ -3,96 +3,81 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>叶致富音MAD馆</title>
-    <meta name="description" content="一个用于播放 Music 文件夹里叶致富音MAD歌曲的互动音乐页面。">
+    <title>骰子走格子游戏</title>
+    <meta name="description" content="掷骰子走格子，落格后随机触发音乐、视频或图片事件。">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
     <main class="shell">
-      <section class="stage" aria-labelledby="site-title">
-        <div class="title-row">
-          <div>
-            <p class="kicker">Yezhifu Audio MAD Archive</p>
-            <h1 id="site-title">叶致富音MAD馆</h1>
-          </div>
-          <button class="icon-button" id="shuffle-title" type="button" aria-label="随机切换标题" title="随机切换标题">↻</button>
+      <section class="hero" aria-labelledby="site-title">
+        <div class="hero-copy">
+          <p class="kicker">Dice Grid Media Game</p>
+          <h1 id="site-title">骰子走格子游戏</h1>
+          <p class="intro">投骰子，沿着棋盘前进。每个格子都有可能触发音乐、视频或图片事件。</p>
         </div>
 
-        <div class="player-grid">
-          <aside class="library" aria-label="音乐列表">
-            <div class="library-head">
-              <div>
-                <span class="label">Music</span>
-                <h2>曲目队列</h2>
-              </div>
-              <span id="track-count">0</span>
-            </div>
-
-            <div class="folder-loader">
-              <label class="file-pick">
-                <input id="folder-input" type="file" webkitdirectory directory multiple accept="audio/*">
-                选择 Music 文件夹
-              </label>
-              <button id="reload-list" type="button">读取歌单</button>
-            </div>
-
-            <ol id="playlist" class="playlist"></ol>
-            <p id="empty-state" class="empty-state">把歌曲放进 Music 文件夹，再点击“读取歌单”；或直接选择 Music 文件夹。</p>
-          </aside>
-
-          <section class="deck" aria-label="音乐播放器">
-            <div class="visualizer" id="visualizer" aria-hidden="true">
-              <span></span><span></span><span></span><span></span><span></span>
-              <span></span><span></span><span></span><span></span><span></span>
-              <span></span><span></span><span></span><span></span><span></span>
-              <span></span><span></span><span></span>
-            </div>
-
-            <div class="record-wrap">
-              <button id="play-toggle" class="record" type="button" aria-label="播放或暂停">
-                <span class="record-ring"></span>
-                <span class="record-label">
-                  <strong id="record-mark">PLAY</strong>
-                  <small>YZF MAD</small>
-                </span>
-              </button>
-            </div>
-
-            <div class="now">
-              <span class="label">Now Playing</span>
-              <h2 id="track-title">等待载入歌曲</h2>
-              <p id="track-subtitle">支持 mp3、wav、ogg、m4a、flac、aac。</p>
-            </div>
-
-            <audio id="audio" preload="metadata"></audio>
-
-            <div class="timeline">
-              <span id="current-time">0:00</span>
-              <input id="seek" type="range" min="0" max="1000" value="0" aria-label="播放进度">
-              <span id="duration">0:00</span>
-            </div>
-
-            <div class="controls" aria-label="播放控制">
-              <button id="prev" class="control-button" type="button" aria-label="上一首" title="上一首">⏮</button>
-              <button id="main-play" class="control-button primary" type="button" aria-label="播放" title="播放">▶</button>
-              <button id="next" class="control-button" type="button" aria-label="下一首" title="下一首">⏭</button>
-              <button id="shuffle" class="control-button" type="button" aria-label="随机播放" title="随机播放">⇄</button>
-            </div>
-
-            <div class="mix-board">
-              <label>
-                音量
-                <input id="volume" type="range" min="0" max="1" value="0.85" step="0.01">
-              </label>
-              <label class="switch">
-                <input id="autoplay-next" type="checkbox" checked>
-                <span>自动下一首</span>
-              </label>
-            </div>
-          </section>
+        <div class="scoreboard" aria-label="游戏状态">
+          <div>
+            <span>当前位置</span>
+            <strong id="position-label">1</strong>
+          </div>
+          <div>
+            <span>上次点数</span>
+            <strong id="dice-label">-</strong>
+          </div>
+          <div>
+            <span>事件次数</span>
+            <strong id="event-count">0</strong>
+          </div>
         </div>
       </section>
+
+      <section class="game-layout">
+        <section class="board-panel" aria-label="棋盘">
+          <div id="board" class="board"></div>
+        </section>
+
+        <aside class="control-panel" aria-label="游戏控制">
+          <div class="dice-card">
+            <div id="dice" class="dice" aria-live="polite">?</div>
+            <button id="roll-button" class="roll-button" type="button">掷骰子</button>
+            <button id="reset-button" class="ghost-button" type="button">重新开始</button>
+          </div>
+
+          <div class="media-loader">
+            <h2>素材库</h2>
+            <p>页面会读取 <code>media.json</code>。也可以直接选择包含音乐、视频、图片的文件夹。</p>
+            <label class="file-pick">
+              <input id="folder-input" type="file" webkitdirectory directory multiple>
+              选择素材文件夹
+            </label>
+            <dl class="asset-counts">
+              <div><dt>音乐</dt><dd id="audio-count">0</dd></div>
+              <div><dt>视频</dt><dd id="video-count">0</dd></div>
+              <div><dt>图片</dt><dd id="image-count">0</dd></div>
+            </dl>
+          </div>
+
+          <div class="log-panel">
+            <h2>事件记录</h2>
+            <ol id="event-log"></ol>
+          </div>
+        </aside>
+      </section>
     </main>
+
+    <div id="event-modal" class="event-modal" hidden>
+      <div class="event-dialog" role="dialog" aria-modal="true" aria-labelledby="event-title">
+        <div class="event-head">
+          <div>
+            <span id="event-type" class="event-type">事件</span>
+            <h2 id="event-title">格子事件</h2>
+          </div>
+          <button id="close-event" class="close-button" type="button" aria-label="关闭">×</button>
+        </div>
+        <div id="event-stage" class="event-stage"></div>
+      </div>
+    </div>
 
     <script src="./script.js"></script>
   </body>

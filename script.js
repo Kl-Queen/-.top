@@ -1,41 +1,42 @@
-const titlePool = ["叶致富音MAD馆", "音MAD致富叶馆"];
+const BOARD_SIZE = 24;
 const audioExtensions = [".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac"];
+const videoExtensions = [".mp4", ".webm", ".mov", ".m4v"];
+const imageExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif"];
 
 const state = {
-  tracks: [],
-  current: -1,
-  isSeeking: false,
+  position: 0,
+  eventCount: 0,
+  rolling: false,
+  assets: {
+    audio: [],
+    video: [],
+    image: [],
+  },
 };
 
 const els = {
-  body: document.body,
-  title: document.querySelector("#site-title"),
-  shuffleTitle: document.querySelector("#shuffle-title"),
+  board: document.querySelector("#board"),
+  dice: document.querySelector("#dice"),
+  rollButton: document.querySelector("#roll-button"),
+  resetButton: document.querySelector("#reset-button"),
+  positionLabel: document.querySelector("#position-label"),
+  diceLabel: document.querySelector("#dice-label"),
+  eventCount: document.querySelector("#event-count"),
   folderInput: document.querySelector("#folder-input"),
-  reloadList: document.querySelector("#reload-list"),
-  playlist: document.querySelector("#playlist"),
-  trackCount: document.querySelector("#track-count"),
-  emptyState: document.querySelector("#empty-state"),
-  audio: document.querySelector("#audio"),
-  playToggle: document.querySelector("#play-toggle"),
-  mainPlay: document.querySelector("#main-play"),
-  prev: document.querySelector("#prev"),
-  next: document.querySelector("#next"),
-  shuffle: document.querySelector("#shuffle"),
-  seek: document.querySelector("#seek"),
-  currentTime: document.querySelector("#current-time"),
-  duration: document.querySelector("#duration"),
-  volume: document.querySelector("#volume"),
-  autoplayNext: document.querySelector("#autoplay-next"),
-  trackTitle: document.querySelector("#track-title"),
-  trackSubtitle: document.querySelector("#track-subtitle"),
-  recordMark: document.querySelector("#record-mark"),
+  audioCount: document.querySelector("#audio-count"),
+  videoCount: document.querySelector("#video-count"),
+  imageCount: document.querySelector("#image-count"),
+  eventLog: document.querySelector("#event-log"),
+  modal: document.querySelector("#event-modal"),
+  eventType: document.querySelector("#event-type"),
+  eventTitle: document.querySelector("#event-title"),
+  eventStage: document.querySelector("#event-stage"),
+  closeEvent: document.querySelector("#close-event"),
 };
 
-function pickTitle() {
-  const next = titlePool[Math.floor(Math.random() * titlePool.length)];
-  els.title.textContent = next;
-  document.title = next;
+function extensionOf(name) {
+  const dot = name.lastIndexOf(".");
+  return dot === -1 ? "" : name.slice(dot).toLowerCase();
 }
 
 function cleanName(name) {
@@ -46,184 +47,275 @@ function cleanName(name) {
     .trim();
 }
 
-function isAudioFile(name) {
-  const lower = name.toLowerCase();
-  return audioExtensions.some((extension) => lower.endsWith(extension));
+function randomItem(items) {
+  return items[Math.floor(Math.random() * items.length)];
 }
 
-function formatTime(value) {
-  if (!Number.isFinite(value)) return "0:00";
-  const minutes = Math.floor(value / 60);
-  const seconds = Math.floor(value % 60).toString().padStart(2, "0");
-  return `${minutes}:${seconds}`;
+function detectType(name) {
+  const extension = extensionOf(name);
+  if (audioExtensions.includes(extension)) return "audio";
+  if (videoExtensions.includes(extension)) return "video";
+  if (imageExtensions.includes(extension)) return "image";
+  return "";
 }
 
-function renderPlaylist() {
-  els.playlist.innerHTML = "";
-  els.trackCount.textContent = state.tracks.length.toString();
-  els.emptyState.hidden = state.tracks.length > 0;
+function typeLabel(type) {
+  return {
+    audio: "音乐事件",
+    video: "视频事件",
+    image: "图片事件",
+    fallback: "空格事件",
+  }[type];
+}
 
-  state.tracks.forEach((track, index) => {
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    button.className = `track${index === state.current ? " active" : ""}`;
-    button.type = "button";
-    button.innerHTML = `<strong>${track.title}</strong><span>${track.sourceLabel}</span>`;
-    button.addEventListener("click", () => loadTrack(index, true));
-    item.append(button);
-    els.playlist.append(item);
+function typeIcon(type) {
+  return {
+    audio: "♪",
+    video: "▶",
+    image: "▧",
+    fallback: "?",
+  }[type];
+}
+
+function buildBoard() {
+  els.board.innerHTML = "";
+
+  for (let index = 0; index < BOARD_SIZE; index += 1) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.dataset.index = index.toString();
+    cell.innerHTML = `
+      <span class="cell-number">${String(index + 1).padStart(2, "0")}</span>
+      <span class="cell-event">${typeIcon(["audio", "video", "image"][index % 3])}</span>
+    `;
+    els.board.append(cell);
+  }
+}
+
+function renderBoard() {
+  document.querySelectorAll(".cell").forEach((cell) => {
+    const isActive = Number(cell.dataset.index) === state.position;
+    cell.classList.toggle("active", isActive);
+    const existingPiece = cell.querySelector(".piece");
+    if (existingPiece) existingPiece.remove();
+    if (isActive) {
+      const piece = document.createElement("span");
+      piece.className = "piece";
+      piece.setAttribute("aria-label", "当前位置");
+      cell.append(piece);
+    }
   });
+
+  els.positionLabel.textContent = (state.position + 1).toString();
+  els.eventCount.textContent = state.eventCount.toString();
 }
 
-function loadTrack(index, shouldPlay = false) {
-  if (!state.tracks[index]) return;
-  state.current = index;
-  const track = state.tracks[index];
-  els.audio.src = track.url;
-  els.trackTitle.textContent = track.title;
-  els.trackSubtitle.textContent = track.sourceLabel;
-  els.seek.value = "0";
-  renderPlaylist();
-
-  if (shouldPlay) {
-    els.audio.play().catch(() => {
-      els.trackSubtitle.textContent = "浏览器需要你再点一次播放。";
-    });
-  }
+function updateAssetCounts() {
+  els.audioCount.textContent = state.assets.audio.length.toString();
+  els.videoCount.textContent = state.assets.video.length.toString();
+  els.imageCount.textContent = state.assets.image.length.toString();
 }
 
-function setTracks(tracks) {
-  state.tracks = tracks;
-  state.current = tracks.length ? 0 : -1;
-  renderPlaylist();
-  if (tracks.length) {
-    loadTrack(0, false);
-  } else {
-    els.audio.removeAttribute("src");
-    els.trackTitle.textContent = "等待载入歌曲";
-    els.trackSubtitle.textContent = "支持 mp3、wav、ogg、m4a、flac、aac。";
-  }
+function setAssets(nextAssets) {
+  state.assets = {
+    audio: nextAssets.audio || [],
+    video: nextAssets.video || [],
+    image: nextAssets.image || [],
+  };
+  updateAssetCounts();
 }
 
 async function loadManifest() {
   try {
-    const response = await fetch("./Music/playlist.json", { cache: "no-store" });
-    if (!response.ok) throw new Error("playlist not found");
-    const list = await response.json();
-    const tracks = list
-      .filter((entry) => entry && entry.file && isAudioFile(entry.file))
-      .map((entry) => ({
-        title: entry.title || cleanName(entry.file),
-        sourceLabel: "Music/" + entry.file,
-        url: "./Music/" + encodeURIComponent(entry.file),
-      }));
-    setTracks(tracks);
+    const response = await fetch("./media.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("media.json not found");
+    const manifest = await response.json();
+    setAssets({
+      audio: (manifest.audio || []).map((item) => ({
+        title: item.title || cleanName(item.file),
+        url: item.url || `./Music/${encodeURIComponent(item.file)}`,
+      })),
+      video: (manifest.video || []).map((item) => ({
+        title: item.title || cleanName(item.file),
+        url: item.url || `./Videos/${encodeURIComponent(item.file)}`,
+      })),
+      image: (manifest.image || []).map((item) => ({
+        title: item.title || cleanName(item.file),
+        url: item.url || `./Images/${encodeURIComponent(item.file)}`,
+      })),
+    });
   } catch {
-    setTracks([]);
+    setAssets({ audio: [], video: [], image: [] });
   }
 }
 
 function loadFolder(files) {
-  const tracks = Array.from(files)
-    .filter((file) => isAudioFile(file.name))
-    .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
-    .map((file) => ({
+  const nextAssets = { audio: [], video: [], image: [] };
+
+  Array.from(files).forEach((file) => {
+    const type = detectType(file.name);
+    if (!type) return;
+    nextAssets[type].push({
       title: cleanName(file.name),
-      sourceLabel: file.webkitRelativePath || file.name,
       url: URL.createObjectURL(file),
-    }));
-  setTracks(tracks);
+    });
+  });
+
+  Object.keys(nextAssets).forEach((type) => {
+    nextAssets[type].sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
+  });
+
+  setAssets(nextAssets);
 }
 
-function playCurrent() {
-  if (state.current === -1 && state.tracks.length) {
-    loadTrack(0);
-  }
-  els.audio.play();
+function availableTypes() {
+  return ["audio", "video", "image"].filter((type) => state.assets[type].length > 0);
 }
 
-function togglePlayback() {
-  if (els.audio.paused) {
-    playCurrent();
+function pickEvent() {
+  const types = availableTypes();
+  if (!types.length) return { type: "fallback", asset: null };
+
+  const cellBias = ["audio", "video", "image"][state.position % 3];
+  const type = state.assets[cellBias].length && Math.random() < 0.55 ? cellBias : randomItem(types);
+  return { type, asset: randomItem(state.assets[type]) };
+}
+
+function stopCurrentMedia() {
+  els.eventStage.querySelectorAll("audio, video").forEach((media) => {
+    media.pause();
+    media.removeAttribute("src");
+    media.load();
+  });
+}
+
+function openEvent(event) {
+  stopCurrentMedia();
+  els.eventStage.innerHTML = "";
+  els.eventType.textContent = typeLabel(event.type);
+
+  if (!event.asset) {
+    els.eventTitle.textContent = `第 ${state.position + 1} 格`;
+    els.eventStage.innerHTML = `
+      <div class="fallback-event">
+        <div>
+          <strong>空格</strong>
+          <span>素材库还没有可播放内容。把音乐放到 Music，视频放到 Videos，图片放到 Images，再更新 media.json。</span>
+        </div>
+      </div>
+    `;
   } else {
-    els.audio.pause();
+    els.eventTitle.textContent = event.asset.title;
+    if (event.type === "audio") {
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.autoplay = true;
+      audio.src = event.asset.url;
+      els.eventStage.append(audio);
+    }
+
+    if (event.type === "video") {
+      const video = document.createElement("video");
+      video.controls = true;
+      video.autoplay = true;
+      video.src = event.asset.url;
+      els.eventStage.append(video);
+    }
+
+    if (event.type === "image") {
+      const image = document.createElement("img");
+      image.src = event.asset.url;
+      image.alt = event.asset.title;
+      els.eventStage.append(image);
+    }
+  }
+
+  els.modal.hidden = false;
+}
+
+function logEvent(diceValue, event) {
+  state.eventCount += 1;
+  const item = document.createElement("li");
+  const title = event.asset ? event.asset.title : "没有可用素材";
+  item.textContent = `掷出 ${diceValue}，到达第 ${state.position + 1} 格：${typeLabel(event.type)} - ${title}`;
+  els.eventLog.prepend(item);
+
+  while (els.eventLog.children.length > 8) {
+    els.eventLog.lastElementChild.remove();
   }
 }
 
-function moveTrack(step, shouldPlay = true) {
-  if (!state.tracks.length) return;
-  const nextIndex = (state.current + step + state.tracks.length) % state.tracks.length;
-  loadTrack(nextIndex, shouldPlay);
+function wait(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-function shuffleTrack() {
-  if (state.tracks.length < 2) return;
-  let nextIndex = state.current;
-  while (nextIndex === state.current) {
-    nextIndex = Math.floor(Math.random() * state.tracks.length);
+async function rollDice() {
+  if (state.rolling) return;
+  state.rolling = true;
+  els.rollButton.disabled = true;
+  els.dice.classList.add("rolling");
+
+  for (let index = 0; index < 8; index += 1) {
+    els.dice.textContent = (Math.floor(Math.random() * 6) + 1).toString();
+    await wait(55);
   }
-  loadTrack(nextIndex, true);
+
+  const diceValue = Math.floor(Math.random() * 6) + 1;
+  els.dice.textContent = diceValue.toString();
+  els.diceLabel.textContent = diceValue.toString();
+  els.dice.classList.remove("rolling");
+
+  for (let step = 0; step < diceValue; step += 1) {
+    state.position = (state.position + 1) % BOARD_SIZE;
+    renderBoard();
+    await wait(170);
+  }
+
+  const event = pickEvent();
+  logEvent(diceValue, event);
+  renderBoard();
+  await wait(180);
+  openEvent(event);
+
+  state.rolling = false;
+  els.rollButton.disabled = false;
 }
 
-els.shuffleTitle.addEventListener("click", pickTitle);
-els.reloadList.addEventListener("click", loadManifest);
+function resetGame() {
+  stopCurrentMedia();
+  state.position = 0;
+  state.eventCount = 0;
+  els.dice.textContent = "?";
+  els.diceLabel.textContent = "-";
+  els.eventLog.innerHTML = "";
+  els.modal.hidden = true;
+  renderBoard();
+}
+
+els.rollButton.addEventListener("click", rollDice);
+els.resetButton.addEventListener("click", resetGame);
 els.folderInput.addEventListener("change", (event) => loadFolder(event.target.files));
-els.playToggle.addEventListener("click", togglePlayback);
-els.mainPlay.addEventListener("click", togglePlayback);
-els.prev.addEventListener("click", () => moveTrack(-1));
-els.next.addEventListener("click", () => moveTrack(1));
-els.shuffle.addEventListener("click", shuffleTrack);
-
-els.volume.addEventListener("input", () => {
-  els.audio.volume = Number(els.volume.value);
+els.closeEvent.addEventListener("click", () => {
+  stopCurrentMedia();
+  els.modal.hidden = true;
 });
-
-els.seek.addEventListener("input", () => {
-  state.isSeeking = true;
-});
-
-els.seek.addEventListener("change", () => {
-  if (Number.isFinite(els.audio.duration)) {
-    els.audio.currentTime = (Number(els.seek.value) / 1000) * els.audio.duration;
+els.modal.addEventListener("click", (event) => {
+  if (event.target === els.modal) {
+    stopCurrentMedia();
+    els.modal.hidden = true;
   }
-  state.isSeeking = false;
 });
-
-els.audio.addEventListener("play", () => {
-  els.body.classList.add("playing");
-  els.mainPlay.textContent = "⏸";
-  els.mainPlay.title = "暂停";
-  els.recordMark.textContent = "ON";
-});
-
-els.audio.addEventListener("pause", () => {
-  els.body.classList.remove("playing");
-  els.mainPlay.textContent = "▶";
-  els.mainPlay.title = "播放";
-  els.recordMark.textContent = "PLAY";
-});
-
-els.audio.addEventListener("loadedmetadata", () => {
-  els.duration.textContent = formatTime(els.audio.duration);
-});
-
-els.audio.addEventListener("timeupdate", () => {
-  els.currentTime.textContent = formatTime(els.audio.currentTime);
-  if (!state.isSeeking && Number.isFinite(els.audio.duration) && els.audio.duration > 0) {
-    els.seek.value = Math.round((els.audio.currentTime / els.audio.duration) * 1000).toString();
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !els.modal.hidden) {
+    stopCurrentMedia();
+    els.modal.hidden = true;
+  }
+  if (event.code === "Space" && els.modal.hidden) {
+    event.preventDefault();
+    rollDice();
   }
 });
 
-els.audio.addEventListener("ended", () => {
-  if (els.autoplayNext.checked) {
-    moveTrack(1, true);
-  }
-});
-
-document.querySelectorAll(".visualizer span").forEach((bar, index) => {
-  bar.style.setProperty("--lift", `${18 + ((index * 17) % 64)}%`);
-});
-
-els.audio.volume = Number(els.volume.value);
-pickTitle();
+buildBoard();
+renderBoard();
 loadManifest();
